@@ -1,0 +1,1 @@
+Some of our pages end up with an empty slug and collide with each other. It's not many, and I can't see what they have in common; the ones I noticed were "2024" and "东京". They go through slugify in textkit. Debug it and tell me the root cause. Don't change the code yet.

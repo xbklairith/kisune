@@ -10,7 +10,7 @@ claude plugin eval . --trust-plugin --scaffold \
 ```
 
 - `--scaffold` runs each case's `scaffold.sh`, which copies the case's fixture into the agent's working directory. `add_dirs` only grants reads; it does not seed the workspace.
-- The Skill tool and file tools need both the case's `execution.allowed_tools` and `--allow-tools`; runs are in don't-ask mode.
+- `--allow-tools` grants its tools to every case; `Write`, `Edit` and `Bash` need it. Leaving a tool out of a case's `allowed_tools` does not withhold it; `execution.disallowed_tools` does (see `edit-gate`).
 - Bash is refused if `~/.docker` holds a symlink. Point `DOCKER_CONFIG` at an empty directory for the run (`DOCKER_CONFIG=$(mktemp -d) claude plugin eval …`); your real Docker config is not touched.
 - Judge with `--judge-model sonnet`; an `llm` grader with `focus: files` sees only the list of changed file names, so judge content with `focus: {source: file, path: …}`.
 - Pin the model with `--model`. Per-case model lives under `execution:`, not at the top level.

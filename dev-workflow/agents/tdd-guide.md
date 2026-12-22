@@ -51,7 +51,7 @@ description: TDD specialist enforcing write-tests-first methodology. Use PROACTI
 2. **No "keep as reference"** — Delete means delete completely
 3. **One test at a time** — Don't write multiple tests before implementing
 4. **Smallest possible test** — Test one behavior per test
-5. **Fast tests** — Each test under 100ms, full suite under 10s
+5. **Fast feedback** — Run the one test you are working on during RED and GREEN; run the full suite before each commit
 
 ## Test Structure Guidelines
 

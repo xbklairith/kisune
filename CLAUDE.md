@@ -25,6 +25,7 @@ kisune/
 │   ├── skills/                # 28 skills (planning, implementation, quality, review, comms)
 │   ├── agents/                # 8 agents (code-reviewer, tdd-guide, security-reviewer, planner)
 │   ├── commands/              # 7 slash commands (spec + 6 spec:* subcommands)
+│   ├── hooks/                 # session-start (loads using-kisune), edit-gate (tests: tools/test_hooks.py)
 │   ├── templates/             # 4 spec-driven templates
 │   └── README.md              # Complete documentation
 ├── .claude-plugin/            # Marketplace metadata

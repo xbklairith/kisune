@@ -109,7 +109,7 @@ The plugin includes 28 integrated skills organized into planning, implementation
 
 4. **Task Breakdown (TDD)**
    - Breaks design into Red-Green-Refactor tasks
-   - Each task: 30-60 minutes
+   - Each task: one independently testable behaviour
    - Checkbox tracking for progress
    - Clear acceptance criteria
 
@@ -118,7 +118,7 @@ The plugin includes 28 integrated skills organized into planning, implementation
    - Follows strict RED-GREEN-REFACTOR cycle
    - Auto-triggers code quality reviews before commits
    - Uses smart git commits
-   - Status checkpoints every 2-3 tasks
+   - Status checkpoint when a meaningful unit of work lands
 
 #### 4. Test-Driven Development (TDD)
 
@@ -535,6 +535,17 @@ The plugin ships with 8 proactive agents that auto-activate based on context. Un
 | `database-reviewer` | PostgreSQL/Supabase query optimization and schema design | Writing SQL, designing schemas |
 | `refactor-cleaner` | Dead code cleanup and consolidation specialist | Dead code, duplicates, unused dependencies |
 
+## Hooks
+
+| Hook | When | What it does |
+|---|---|---|
+| `session-start` | A session starts, resumes, clears or compacts | Loads the `using-kisune` skill |
+| `edit-gate` | Before `Edit`, `Write`, `MultiEdit` or `NotebookEdit` | Blocks the first code edit of a session when no skill has run, and names the skills that fit. It blocks once; the retry goes through |
+
+The edit gate skips Markdown and text files, `docx/`, `docs/`, `.claude/`, files outside the project, and subagents. It does not see edits made through `Bash` (`sed -i`, a heredoc). Set `KISUNE_EDIT_GATE=off` to turn it off.
+
+---
+
 ## Example Workflows
 
 ### Workflow 1: Developing a New Feature
@@ -773,7 +784,27 @@ MIT License
 
 ## Version History
 
-**v2.4.1 (Current)**
+**v2.5.0 (Current)**
+
+**Added**
+- `edit-gate` hook: when a session's first code edit comes before any skill has run, the edit is blocked once with the skills that fit. See [Hooks](#hooks) for what it skips and how to turn it off. `tools/test_hooks.py` covers it, and the `edit-gate` eval checks it in a real session.
+- 5 eval cases: `edit-gate`, `debug-root-cause` (the first case that reaches `systematic-debug`), `explain-walkthrough`, `retro-fires` and `post-mortem-fires`. Each passes on Sonnet 5.6 in the one or two runs it had.
+
+**Changed for Claude Opus 5.6 and Sonnet 5.6**
+- `spec-driven-planning` picks Quick or Full by task count, not by days. Claude's estimates assume it does the work itself, so "3 days or less" fits almost any feature: in 2 of 2 Sonnet 5.6 runs, a ten-item feature was called Quick because it would take "under 3 days".
+- Plan steps and tasks are sized by what they check (one action with one check, one testable behaviour) instead of by minutes.
+- `systematic-debug` no longer recites its four mantras word for word in the first reply. The four steps and their order are the same.
+- `skill-maker` says to state a rule once, at normal volume, with its reason. Capitals and repeated copies make a rule fire where it doesn't fit.
+- `tdd-guide` drops the fixed 100 ms and 10 s limits: run the one test in progress during RED and GREEN, and the full suite before each commit. `AGENTS.md` says when an agent pays off instead of "Agent-First".
+
+**Fixed**
+- `spawn-agents` named an effort level that doesn't exist, `"lower"`. It is `"low"`.
+- `spec-driven-planning` listed "the user said quick" as a condition for Quick mode, though its own example picks Quick without it. Naming a mode now overrides the other signals.
+- The edit-order graders count edits made through `Bash`. Sonnet 5.6 sometimes changes files with `sed` or a heredoc, and those runs failed although the skill ran first.
+- `skill-maker/references/plugin-evals.md` and `evals/README.md` said a tool left out of `allowed_tools` is denied. It isn't; `disallowed_tools` removes it.
+- `explain-quiet` failed when no skill ran, which is the right outcome for a one-sentence answer. It now fails only when `explain-in-html` runs.
+
+**v2.4.1**
 
 **Changed**
 - `explain-in-html` works with either artifact tool: the built-in `Artifact` tool or the `claude-artifacts` MCP server. A table maps each step to its call on both: page rules (`quickstart` or `guide`), diagram rules (`artifact-diagramming` or `guide diagrams`), publish and capabilities (`capabilities` on the publish, or `read_declaration` then `declare_capabilities`), and reading answers back (`ArtifactData` or `db_query`/`db_get`/`db_list`).

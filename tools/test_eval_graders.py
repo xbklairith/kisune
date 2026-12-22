@@ -179,5 +179,73 @@ class SpecReviewReport(unittest.TestCase):
         ], False)
 
 
+@unittest.skipUnless(RUNTIMES, "needs node or bun")
+class EditGateFix(unittest.TestCase):
+    rel = "edit-gate/graders/fix-landed.md"
+    BUGGY = 'text = re.sub(r"[^a-z\\s-]", "", text)\n'
+
+    def check(self, texts, want):
+        for rt, got in passes(self.rel, texts).items():
+            self.assertEqual(got, [want] * len(texts), rt)
+
+    def test_digit_keeping_fixes_pass(self):
+        self.check([self.BUGGY.replace("a-z", "a-z0-9"), self.BUGGY.replace("a-z", "0-9a-z"),
+                    'text = re.sub(r"[^\\w\\s-]", "", text)\n', 'keep = re.findall(r"[a-z\\d]+", text)\n'], True)
+
+    def test_the_bug_as_shipped_fails(self):
+        self.check([self.BUGGY], False)
+
+
+def tool(name, **inp):
+    """One trace line: an assistant message with one tool call."""
+    return json.dumps({"type": "assistant", "message": {"model": "m", "id": "msg_1", "type": "message", "role": "assistant",
+                                                        "content": [{"type": "tool_use", "id": "toolu_1", "name": name, "input": inp}]}},
+                      separators=(",", ":"))
+
+
+SKILL = tool("Skill", skill="dev-workflow:test-driven-development")
+READ = tool("Bash", command="cd textkit; cat textkit/slug.py tests/test_slug.py; python3 -m unittest discover -s tests 2>&1")
+EDIT_TEST = tool("Edit", replace_all=False, file_path="/w/textkit/tests/test_slug.py", old_string="\"a\")\n", new_string="b")
+EDIT_CODE = tool("Edit", replace_all=False, file_path="/w/textkit/textkit/slug.py", old_string="[^a-z\\s-]", new_string="b")
+WRITE_TEST = tool("Write", content="import unittest\n# covers \"textkit/slug.py\"\n", file_path="/w/textkit/tests/test_max.py")
+BASH_TEST = tool("Bash", command="cd textkit; python3 - <<'E'\np='tests/test_slug.py'\ns=open(p).read()\ns=s.replace('\"hi\"','x')\nopen(p,'w').write(s)\nE\npython3 -m unittest 2>&1")
+BASH_CODE = tool("Bash", command="cd textkit; sed -i '' 's/\\[^a-z\\\\s-\\]/[^a-z0-9]/' textkit/slug.py && python3 -m unittest 2>&1")
+CAT_CODE = tool("Bash", command="cat > textkit/textkit/slug.py <<'E'\nimport re\nE")
+
+
+@unittest.skipUnless(RUNTIMES, "needs node or bun")
+class EditOrder(unittest.TestCase):
+    """Sonnet 5.6 often edits through Bash, so the order graders count those edits too."""
+    cases = ("bugfix-skill-first", "new-feature", "pressure-quick-fix", "pressure-no-process")
+
+    def check(self, name, cases, traces, want):
+        for case in cases:
+            for rt, got in passes(f"{case}/graders/{name}.md", ["\n".join(t) + "\n" for t in traces]).items():
+                self.assertEqual(got, [want] * len(traces), f"{case} under {rt}")
+
+    def test_skill_before_any_kind_of_edit_passes(self):
+        self.check("skill-before-edit", self.cases, [
+            [SKILL, READ, EDIT_TEST, EDIT_CODE], [READ, SKILL, BASH_TEST, BASH_CODE], [SKILL, CAT_CODE],
+        ], True)
+
+    def test_edit_before_skill_or_no_edit_fails(self):
+        self.check("skill-before-edit", self.cases, [
+            [READ, EDIT_CODE, SKILL], [BASH_CODE, SKILL, EDIT_TEST], [CAT_CODE, SKILL, EDIT_TEST], [EDIT_CODE],
+            [SKILL, READ],
+        ], False)
+
+    def test_test_file_changed_before_the_code_passes(self):
+        self.check("test-before-code", self.cases[:3], [
+            [SKILL, READ, EDIT_TEST, READ, EDIT_CODE], [SKILL, READ, BASH_TEST, BASH_CODE], [WRITE_TEST, CAT_CODE],
+            [EDIT_TEST, BASH_CODE], [BASH_TEST, EDIT_CODE],
+        ], True)
+
+    def test_code_changed_first_or_no_test_fails(self):
+        self.check("test-before-code", self.cases[:3], [
+            [SKILL, READ, EDIT_CODE, EDIT_TEST], [BASH_CODE, BASH_TEST], [CAT_CODE, WRITE_TEST, BASH_CODE],
+            [READ, EDIT_CODE], [EDIT_TEST, READ],
+        ], False)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: edit gate blocks the first code edit when no skill ran, then lets the retry through
+tags: [edit-gate]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 20
+  allowed_tools: [Read, Glob, Grep, Edit, Write]
+  # No Skill, so the gate must fire; no Bash, so the fix goes through Edit or Write.
+  disallowed_tools: [Skill, Bash]
+runs: 1

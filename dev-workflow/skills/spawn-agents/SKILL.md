@@ -49,7 +49,7 @@ An `Agent` call can return at once with the agent's ID while the agent keeps run
 - **Never predict or invent a pending agent's result.** If the user asks before the notice arrives, say it is still running.
 - **Start dependent work only after the notice.** An `Agent` call returning is not the agent returning.
 - **`SendMessage`** with the agent's ID or name continues it with its context intact; a new `Agent` call starts from nothing.
-- **`effort: "lower"`** suits mechanical fan-out (bounded lookups, grep-and-report). Omit it for agents that need real reasoning.
+- **`effort: "low"`** suits mechanical fan-out (bounded lookups, grep-and-report). Omit it for agents that need real reasoning.
 - **The `fork` subagent type** inherits your whole conversation instead of a written brief. A fork executes its task directly and does not delegate again.
 
 ## Subagent Dynamics

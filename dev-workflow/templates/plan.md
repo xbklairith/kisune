@@ -93,7 +93,7 @@
 
 ## Notes
 
-- **Granularity:** Each step is 2-5 minutes of work. If a step takes longer, split it.
+- **Granularity:** Each step is one action with one check. If it needs two checks to prove it worked, split it.
 - **Exactness:** Use exact file paths, complete code (no "add X here"), exact commands with expected output.
 - **Testing in quick mode:** Tests are welcome but not required. Verification is behavior-based — run the thing, check the output. If a task touches risky logic, add a test step explicitly.
 - **Commits:** Frequent, small, present-tense imperative.

@@ -10,8 +10,8 @@ allowed-tools: Read, Write, Bash
 
 Guide feature planning in one of two modes:
 
-- **Quick mode** — single `docx/features/[NN-name]/plan.md` with bite-sized tasks. No EARS, no RGR. For solo work, ≤3 days, no compliance/handoff.
-- **Full mode** — three files (`requirements.md` EARS + `design.md` + `tasks.md`) with three approval gates and TDD enforcement downstream. For team work, multi-week, compliance/audit, or stakeholder review.
+- **Quick mode** — single `docx/features/[NN-name]/plan.md` with bite-sized tasks. No EARS, no RGR. For solo work, ≤ 8 tasks, no compliance/handoff.
+- **Full mode** — three files (`requirements.md` EARS + `design.md` + `tasks.md`) with three approval gates and TDD enforcement downstream. For team work, more than 15 tasks, compliance/audit, or stakeholder review.
 
 The skill picks a mode (or asks when ambiguous), then runs the matching playbook.
 
@@ -28,35 +28,37 @@ Activate this skill when:
 
 Before writing anything, decide Quick vs Full.
 
+**The user named a mode? Use it.** "quick", "lightweight", "simple plan" or `/dev-workflow:spec quick` means Quick; "full spec", "EARS", "requirements doc" or `/dev-workflow:spec full` means Full. If they asked for Quick and a Full signal below also holds, say which one in a line and carry on.
+
+Otherwise size the work by the number of tasks it breaks into, not by days: an estimate in days depends on whether a person or an agent does the work.
+
 ### Auto-pick Quick when ALL true:
-- Estimated effort ≤ 3 days OR ≤ 8 tasks
+- ≤ 8 tasks
 - Solo developer; no stakeholder approval needed
 - No compliance, audit, or regulatory requirement
 - No major architectural decision (no "X vs Y?" trade-off)
 - Requirements clear from the user's request
 - No cross-team handoff
-- User said "quick", "lightweight", "simple plan", or `/dev-workflow:spec quick`
 
 ### Auto-pick Full when ANY true:
-- Effort > 1 week OR > 15 tasks
+- > 15 tasks
 - Stakeholders ≠ engineers must approve scope
 - Compliance / audit / regulatory traceability required
 - Architecture choice with long-term consequences
 - Requirements ambiguous; need elicitation
 - Multi-developer or handoff likely
-- User said "full spec", "EARS", "requirements doc", or `/dev-workflow:spec full`
 
 ### Otherwise, treat as ambiguous
 
-The thresholds above are deliberately gapped — 4-7 days of effort, 9-15 tasks, or any partial signal match falls in the middle zone. If you don't get a clean **all-true** Quick or **any-true** Full match, the feature is ambiguous by definition. Ask the user.
+The thresholds above are deliberately gapped — 9-15 tasks, or any partial signal match, falls in the middle zone. If you don't get a clean **all-true** Quick or **any-true** Full match, the feature is ambiguous by definition. Ask the user.
 
 ### Ambiguous? Ask once with this menu:
 
 ```
 This feature could go either way. Pick a planning mode:
 
-1. Quick — single plan.md, no EARS, no RGR (recommended for solo, ≤3 days)
-2. Full — 3-file spec with EARS + TDD enforcement (recommended for team, >1 week, compliance)
+1. Quick — single plan.md, no EARS, no RGR (recommended for solo, up to 8 tasks)
+2. Full — 3-file spec with EARS + TDD enforcement (recommended for team, more than 15 tasks, compliance)
 
 Default if you don't pick: Quick.
 ```
@@ -88,11 +90,11 @@ Required sections:
 - **Architecture** — 2-3 sentences, what goes where and why
 - **Tech Stack** — key libraries / files
 - **Out of Scope** — keeps scope honest
-- **Tasks** — bite-sized (2-5 min steps), with:
+- **Tasks** — each step is one action with one check, with:
   - **Files:** exact paths (Create / Modify with line ranges)
   - **Steps:** numbered, each one action. Include complete code, not "add validation here". Include exact verification commands with expected output. End with a commit step.
 
-Granularity rule: if a step takes longer than 5 minutes, split it.
+Granularity rule: if a step needs two separate checks to prove it worked, split it.
 
 ### Step 3: One approval gate
 
@@ -204,7 +206,7 @@ Downgrade (Full → Quick) is **not supported**. Once EARS requirements exist, t
 
 **Assistant:**
 ```
-Signals: solo, ~1 day, no compliance, no architectural decision → Quick mode.
+Signals: solo, 4 tasks, no compliance, no architectural decision → Quick mode.
 
 Created docx/features/03-csv-export/plan.md with 4 tasks.
 Review and approve, then run /dev-workflow:spec execute.
@@ -234,8 +236,8 @@ Phase 1 complete. Phase 2: I'll elicit requirements in EARS format.
 ```
 Scope is ambiguous between Quick and Full. Pick one:
 
-1. Quick — single plan.md, no EARS, no RGR (≤3 days, solo)
-2. Full — 3-file spec with EARS + TDD (>1 week, team, compliance)
+1. Quick — single plan.md, no EARS, no RGR (solo, up to 8 tasks)
+2. Full — 3-file spec with EARS + TDD (team, more than 15 tasks, compliance)
 
 Default if you don't pick: Quick.
 ```

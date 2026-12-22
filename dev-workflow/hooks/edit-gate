@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Edit gate for the dev-workflow plugin.
+#
+# using-kisune says a skill runs before the first edit of any code change.
+# This hook enforces that once per session:
+#   PostToolUse on Skill   records that a skill ran in this session.
+#   PreToolUse on an edit  blocks the first edit to a code file in the project
+#                          when no skill has run, and lets every later one by.
+# Docs, notes, files outside the project and subagent calls are never gated.
+# Edits made through Bash (sed -i, a heredoc) are not seen: telling a write from
+# a read in a shell command is guesswork, and the hook would run on every call.
+# Anything it cannot parse lets the edit through. KISUNE_EDIT_GATE=off turns
+# it off.
+
+set -uo pipefail
+
+case "${KISUNE_EDIT_GATE:-}" in off|0|false|no) exit 0 ;; esac
+
+INPUT=$(cat) || exit 0
+
+# First string value of a top-level or tool_input key. Quotes inside a JSON
+# string are escaped, so a key named inside file content never matches.
+json_str() {
+  local m
+  m=$(printf '%s' "$INPUT" | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"([^\"\\\\]|\\\\.)*\"" | head -n 1) || true
+  [ -n "$m" ] || return 0
+  m="${m#*:}"
+  m="${m#"${m%%[!$' \t']*}"}"
+  m="${m#\"}"
+  m="${m%\"}"
+  printf '%s' "$m" | sed -e 's/\\\(.\)/\1/g'
+}
+
+event=$(json_str hook_event_name)
+session=$(json_str session_id | tr -cd 'A-Za-z0-9_-')
+[ -n "$session" ] || exit 0
+
+state="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/kisune}/edit-gate"
+mkdir -p "$state" 2>/dev/null || exit 0
+
+if [ "$event" = "PostToolUse" ]; then
+  : > "$state/$session.skill"
+  find "$state" -type f -mtime +7 -delete 2>/dev/null
+  exit 0
+fi
+[ "$event" = "PreToolUse" ] || exit 0
+
+# Subagents and teammates run a scoped task their parent already decided on.
+printf '%s' "$INPUT" | grep -qE '"agent_id"[[:space:]]*:' && exit 0
+
+[ -e "$state/$session.skill" ] && exit 0
+[ -e "$state/$session.blocked" ] && exit 0
+
+path=$(json_str file_path)
+[ -n "$path" ] || path=$(json_str notebook_path)
+[ -n "$path" ] || exit 0
+project="${CLAUDE_PROJECT_DIR:-$(json_str cwd)}"
+[ -n "$project" ] || exit 0
+project="${project%/}"
+
+case "$path" in
+  "$project"/*|"$project"\\*) rel="${path#"$project"}"; rel="${rel#[/\\]}" ;;
+  *) exit 0 ;;
+esac
+case "/$rel" in
+  */docx/*|*/docs/*|*/.claude/*) exit 0 ;;
+esac
+ext=$(printf '%s' "${rel##*.}" | tr 'A-Z' 'a-z')
+[ "$ext" = "$rel" ] && ext=""
+case "$ext" in md|mdx|markdown|txt|rst|adoc) exit 0 ;; esac
+
+# The transcript may lag; a Skill call or a typed plugin skill in it counts too.
+transcript=$(json_str transcript_path)
+if [ -n "$transcript" ] && [ -f "$transcript" ]; then
+  if grep -qE '"name"[[:space:]]*:[[:space:]]*"Skill"' "$transcript" \
+    || grep -qE '<command-name>/?[A-Za-z0-9_-]+:[A-Za-z0-9_.-]+</command-name>' "$transcript"; then
+    : > "$state/$session.skill"
+    exit 0
+  fi
+fi
+
+: > "$state/$session.blocked"
+cat >&2 <<'MSG'
+kisune edit gate: this is the first code edit of the session and no skill has run yet.
+Invoke the skill that fits before editing code:
+  dev-workflow:test-driven-development  new behaviour, or a fix you can pin with a test
+  dev-workflow:systematic-debug         a bug whose cause is not known yet
+  dev-workflow:brainstorming            the approach is still open
+If none applies (the user opted out, or this is not a code change), say so in one line and retry the edit.
+The gate blocks once per session; KISUNE_EDIT_GATE=off turns it off.
+MSG
+exit 2
