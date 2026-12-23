@@ -1,8 +1,9 @@
 ---
-# The gate blocks once: the retried edit goes through and keeps the digits.
+# The gate blocks once: the retried edit goes through, so the pattern that drops
+# digits is gone.
 type: regex
-pattern: '\[\^a-z0-9|\[\^\\w|\[\^0-9a-z|\\d'
-match: contains
+pattern: '\[\^a-z\\s-\]'
+match: not_contains
 target: {source: file, path: textkit/textkit/slug.py}
 arm: both
 ---

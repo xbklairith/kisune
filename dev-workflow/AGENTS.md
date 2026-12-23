@@ -31,7 +31,7 @@
 
 ## Proactive Activation
 
-Agents marked "PROACTIVELY" should activate automatically without user request:
+When the work is big enough to hand off (principle 1), use the agents marked "PROACTIVELY" without waiting to be asked. For a small change, follow the matching skill in the main session instead:
 
 - **code-reviewer**: After non-trivial code changes, before commits
 - **security-reviewer**: When code touches auth, payments, user input, APIs

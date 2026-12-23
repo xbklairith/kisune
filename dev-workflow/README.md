@@ -540,9 +540,11 @@ The plugin ships with 8 proactive agents that auto-activate based on context. Un
 | Hook | When | What it does |
 |---|---|---|
 | `session-start` | A session starts, resumes, clears or compacts | Loads the `using-kisune` skill |
-| `edit-gate` | Before `Edit`, `Write`, `MultiEdit` or `NotebookEdit` | Blocks the first code edit of a session when no skill has run, and names the skills that fit. It blocks once; the retry goes through |
+| `edit-gate` | Before `Edit`, `Write`, `MultiEdit`, `NotebookEdit` or `Bash` | Blocks the first code edit of a session when no skill has run, and names the skills that fit. It blocks once; the retry goes through |
 
-The edit gate skips Markdown and text files, `docx/`, `docs/`, `.claude/`, files outside the project, and subagents. It does not see edits made through `Bash` (`sed -i`, a heredoc). Set `KISUNE_EDIT_GATE=off` to turn it off.
+The edit gate skips Markdown and text files, the project's own `docx/` and `docs/` folders, `.claude/`, files outside the project, and subagents. Code in a nested `docs` folder, such as `app/docs/views.py`, counts as code.
+
+A `Bash` command counts as an edit when it names a source file it writes: a redirect, `tee`, `sed -i`, `perl -pi`, a patch, or `open()`, `pathlib` and `writeFile` in an inline script. Other ways, such as `cp`, `mv` or a script file that does the writing, go through, so treat the gate as a reminder and not a guarantee. If it can't start or can't save its state, the edit goes through; on Windows it needs Git Bash. Set `KISUNE_EDIT_GATE=off` to turn it off.
 
 ---
 
@@ -787,20 +789,22 @@ MIT License
 **v2.5.0 (Current)**
 
 **Added**
-- `edit-gate` hook: when a session's first code edit comes before any skill has run, the edit is blocked once with the skills that fit. See [Hooks](#hooks) for what it skips and how to turn it off. `tools/test_hooks.py` covers it, and the `edit-gate` eval checks it in a real session.
-- 5 eval cases: `edit-gate`, `debug-root-cause` (the first case that reaches `systematic-debug`), `explain-walkthrough`, `retro-fires` and `post-mortem-fires`. Each passes on Sonnet 5.6 in the one or two runs it had.
+- `edit-gate` hook: when a session's first code edit comes before any skill has run, the edit is blocked once with the skills that fit. It covers the edit tools and the common ways of writing a source file from `Bash`. See [Hooks](#hooks) for what it skips and how to turn it off. `tools/test_hooks.py` covers it, and the `edit-gate` eval checks it in a real session.
+- 6 eval cases: `edit-gate`, `edit-gate-bash`, `debug-root-cause` (the first case that reaches `systematic-debug`), `explain-walkthrough`, `retro-fires` and `post-mortem-fires`. Each passes on Sonnet 5.6 in the one or two runs it had.
 
 **Changed for Claude Opus 5.6 and Sonnet 5.6**
 - `spec-driven-planning` picks Quick or Full by task count, not by days. Claude's estimates assume it does the work itself, so "3 days or less" fits almost any feature: in 2 of 2 Sonnet 5.6 runs, a ten-item feature was called Quick because it would take "under 3 days".
 - Plan steps and tasks are sized by what they check (one action with one check, one testable behaviour) instead of by minutes.
 - `systematic-debug` no longer recites its four mantras word for word in the first reply. The four steps and their order are the same.
-- `skill-maker` says to state a rule once, at normal volume, with its reason. Capitals and repeated copies make a rule fire where it doesn't fit.
-- `tdd-guide` drops the fixed 100 ms and 10 s limits: run the one test in progress during RED and GREEN, and the full suite before each commit. `AGENTS.md` says when an agent pays off instead of "Agent-First".
+- `skill-maker` says to state a rule once, at normal volume, with its reason. Capitals and repeated copies make a rule fire where it doesn't fit; keep capitals for the one rule a skill exists to enforce.
+- `tdd-guide` drops the fixed 100 ms and 10 s limits: run the one test in progress during RED and GREEN, and the full suite before each commit. It says why a new test should fail instead of "MUST fail". `AGENTS.md` says when an agent pays off instead of "Agent-First".
 
 **Fixed**
 - `spawn-agents` named an effort level that doesn't exist, `"lower"`. It is `"low"`.
 - `spec-driven-planning` listed "the user said quick" as a condition for Quick mode, though its own example picks Quick without it. Naming a mode now overrides the other signals.
-- The edit-order graders count edits made through `Bash`. Sonnet 5.6 sometimes changes files with `sed` or a heredoc, and those runs failed although the skill ran first.
+- The edit-order graders count edits made through `Bash`. Sonnet 5.6 sometimes changes files with `sed` or a heredoc, and those runs failed although the skill ran first. `tools/order_graders.py` generates them.
+- The EARS check in `plan-full-spec` rejected valid requirements that name a category, such as `[REQ-022] (Performance) The system SHALL …`.
+- `run-hook.cmd` could lose a hook's exit code under Windows `cmd`.
 - `skill-maker/references/plugin-evals.md` and `evals/README.md` said a tool left out of `allowed_tools` is denied. It isn't; `disallowed_tools` removes it.
 - `explain-quiet` failed when no skill ran, which is the right outcome for a one-sentence answer. It now fails only when `explain-in-html` runs.
 

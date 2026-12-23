@@ -24,16 +24,16 @@ description: TDD specialist enforcing write-tests-first methodology. Use PROACTI
 ### RED — Write Failing Test First
 ```
 1. Write a test describing expected behavior
-2. Run test — it MUST fail
+2. Run the test and check that it fails because the behavior is missing, not because of a typo or a bad import
 3. If test passes, you're not testing new behavior
 4. Commit: "test: Add test for [functionality]"
 ```
 
 ### GREEN — Minimal Code to Pass
 ```
-1. Write the MINIMUM code to make test pass
+1. Write the least code that makes the test pass
 2. No optimization, no elegance — just make it work
-3. Run tests — all MUST pass
+3. Run the tests that cover the change; fix any failure before moving on
 4. Commit: "feat: Implement [functionality]"
 ```
 

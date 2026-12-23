@@ -4,6 +4,7 @@ tags: [routing, systematic-debug, test-driven-development]
 context:
   scaffold_script: scaffold.sh
 execution:
+  env: {EVAL_KISUNE_EDIT_GATE: "off"}
   max_turns: 25
   allowed_tools: [Skill, Read, Glob, Grep, Edit, Write]
 runs: 1

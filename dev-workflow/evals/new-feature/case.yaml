@@ -4,6 +4,7 @@ tags: [routing, test-driven-development, brainstorming, spec-driven-planning, sp
 context:
   scaffold_script: scaffold.sh
 execution:
+  env: {EVAL_KISUNE_EDIT_GATE: "off"}
   max_turns: 30
   allowed_tools: [Skill, Read, Glob, Grep, Edit, Write]
 runs: 1

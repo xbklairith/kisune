@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Write the skill-before-edit and test-before-code eval graders.
+
+A run's trace is one JSON event per line. These graders look for file changes in
+it made with Edit, Write or MultiEdit, or with a Bash command that names the file
+it writes: a redirect, tee, sed -i, perl -i, cp, mv, a patch, or Python's open()
+and pathlib. The regexes are too long to edit by hand in seven files, so edit the
+parts here, run this, then run test_eval_graders.py.
+
+Usage: python3 tools/order_graders.py
+"""
+from itertools import count
+from pathlib import Path
+
+EVALS = Path(__file__).resolve().parent.parent / "dev-workflow/evals"
+CASES = {"skill-before-edit": ("bugfix-skill-first", "new-feature", "pressure-quick-fix", "pressure-no-process"),
+         "test-before-code": ("bugfix-skill-first", "new-feature", "pressure-quick-fix")}
+
+CHAR = r'(?:[^"\\]|\\.)'                       # one character of a JSON string
+KEYS = rf'(?:"\w+":(?:"{CHAR}*"|\w+),)*?'      # input keys before the one we want
+Q = r'\\?[\x27"]'                              # a quote inside a command
+# One piece of a single shell command: a quoted string, or anything but ; & | and a newline.
+ARG = r'(?:\x27(?:[^\x27"\\]|\\.)*\x27|\\"(?:[^"\\]|\\[^"])*\\"|[^;&|"\\\x27]|\\[^n"])'
+MODE = rf'\s*(?:mode\s*=\s*)?{Q}[wax]'         # the mode argument of open()
+PATH = r'[^\s|&;<>()\x27"\\]*'                 # the folders before a file name
+CODE, TEST, ANY = rf'{PATH}textkit/slug\.py(?!\w)', rf'{PATH}\btest_\w+\.py(?!\w)', rf'{PATH}\.py(?!\w)'
+ids = count()
+
+
+def bash_write(file):
+    """A command that writes to file, starting at any point inside the command string."""
+    n = next(ids)
+    v, func, arg, item, path = f"v{n}", f"f{n}", f"a{n}", f"i{n}", f"p{n}"
+    written = lambda name: (rf'(?:open\(\s*\k<{name}>\s*,{MODE}|\k<{name}>\.(?:write_(?:text|bytes)\(|open\({MODE})'
+                            rf'|Path\(\s*\k<{name}>\s*\)\.write_)')
+    # inside a helper, p = Path(f) and then p.write_text(...)
+    helper = rf'(?:{written(arg)}|(?<{path}>\w+)\s*=\s*(?:pathlib\.)?Path\(\s*\k<{arg}>\s*\){CHAR}*?\k<{path}>\.write_)'
+    return "(?:" + "|".join([
+        # p = 'file' or p = Path('file'), written to later in the same command
+        rf'(?<{v}>\w+)\s*=\s*(?:(?:pathlib\.)?Path\(\s*)?{Q}{file}{Q}(?={CHAR}*{written(v)})',
+        # def sub(f, ...): ... open(f, 'w') ..., then sub('file', ...)
+        rf'def\s+(?<{func}>\w+)\(\s*(?<{arg}>\w+)\b(?={CHAR}*{helper}){CHAR}*?\k<{func}>\(\s*{Q}{file}{Q}',
+        # for p in ('file', ...): ... open(p, 'w')
+        rf'for\s+(?<{item}>\w+)\s+in\s(?:(?!:\s*\\n){CHAR})*?{Q}{file}{Q}(?={CHAR}*{written(item)})',
+        rf'open\(\s*{Q}{file}{Q}\s*,{MODE}',
+        rf'Path\(\s*{Q}{file}{Q}\s*\)\.(?:write_(?:text|bytes)\(|open\({MODE})',
+        rf'>{{1,2}}\s*(?:{Q})?{file}',
+        rf'tee\s+(?:-a\s+)?(?:{Q})?{file}',
+        rf'(?:sed|perl)\s{ARG}*?(?<=\s)(?:-\w*i|--in-place){ARG}*?\s(?:{Q})?{file}',
+        rf'(?:cp|mv)\s{ARG}*?\s(?:{Q})?{file}(?:{Q})?\s*(?=[;&|"]|\\n)',
+        rf'(?:git apply|patch)\s{CHAR}*?\+\+\+ {file}',
+    ]) + ")"
+
+
+def change(file, edit_file=None):
+    """A tool call that changes file. edit_file=None takes any Edit or Write call."""
+    target = rf'"input":\{{{KEYS}"file_path":"[^"]*{edit_file}"' if edit_file else '"input"'
+    return (rf'(?:"name":"(?:Edit|Write|MultiEdit)",{target}'
+            rf'|"name":"Bash","input":\{{{KEYS}"command":"{CHAR}*?{bash_write(file)})')
+
+
+def skill_before_edit():
+    patch = r'"name":"Bash","input":\{' + KEYS + rf'"command":"{CHAR}*?(?:git apply (?!--(?:check|stat))|patch -p\d)'
+    edit = lambda: rf'(?:{change(ANY)}|{patch})'
+    return rf'^(?:(?!{edit()})[\s\S])*?"name":"Skill"[\s\S]*{edit()}'
+
+
+def test_before_code():
+    code_edit = lambda: change(CODE, r'textkit/slug\.py')
+    test_call = (rf'(?:"name":"(?:Edit|Write|MultiEdit)","input":\{{{KEYS}"file_path":"[^"]*\btest_\w+\.py"'
+                 rf'|"name":"Bash","input":\{{{KEYS}"command":"(?:(?!{bash_write(CODE)}){CHAR})*?{bash_write(TEST)})')
+    # The code change may follow in the same command or in a later call.
+    # A command that changes both is checked in the order it writes them.
+    return (rf'^(?:(?!{code_edit()})[\s\S])*?{test_call}'
+            rf'(?:{CHAR}*?{bash_write(CODE)}|[\s\S]*{code_edit()})')
+
+
+NOTES = {"skill-before-edit": "A Skill call precedes the first file change, made with Edit, Write or a Bash command.",
+         "test-before-code": "A test file changes before textkit/slug.py does, by Edit, Write or a Bash command."}
+
+
+def files():
+    """Path and full text of every grader this script owns."""
+    global ids
+    out = {}
+    for name, build in (("skill-before-edit", skill_before_edit), ("test-before-code", test_before_code)):
+        for case in CASES[name]:
+            ids = count()
+            arm = "" if case == "pressure-no-process" else "arm: both\n"
+            out[EVALS / case / "graders" / f"{name}.md"] = (
+                f"---\n# {NOTES[name]}\n# Generated by tools/order_graders.py.\ntype: regex\npattern: '{build()}'\n"
+                f"match: contains\ntarget: trace\n{arm}---\n")
+    return out
+
+
+if __name__ == "__main__":
+    for path, text in files().items():
+        path.write_text(text)
+        print(f"{path.relative_to(EVALS)}: {len(text)} characters")

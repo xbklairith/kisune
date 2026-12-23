@@ -118,7 +118,7 @@ Run same scenarios WITH skill present (`claude plugin eval` runs the with/withou
 
 For each new violation: identify rationalization → add explicit counter → re-test until bulletproof.
 
-**For discipline-enforcing skills:** Build a rationalization table and "Red Flags" list from the violations you saw, and address "spirit vs letter" arguments. State each rule once, at normal volume, with its reason: current Claude models follow plain instructions closely, so capitals, "MANDATORY" and repeated copies make a rule fire where it doesn't fit.
+**For discipline-enforcing skills:** Build a rationalization table and "Red Flags" list from the violations you saw, and address "spirit vs letter" arguments. State each rule once, at normal volume, with its reason: current Claude models follow plain instructions closely, so capitals, "MANDATORY" and repeated copies make a rule fire where it doesn't fit. Keep capitals for the one rule the skill exists to enforce, as the Iron Law above does.
 
 ---
 
