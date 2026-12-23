@@ -8,25 +8,21 @@ allowed-tools: Read, Bash, Grep
 
 ## Purpose
 
-Resolve bugs methodically using a four-step discipline. The mantra enforces order: no fix before a reliable repro, no hypothesis before the fail path is known, no commitment to a cause before it survives a disproof attempt, no declaration of success before every prior breadcrumb has been checked.
+Resolve bugs methodically using a four-step discipline. The order matters: no fix before a reliable repro, no hypothesis before the fail path is known, no commitment to a cause before it survives a disproof attempt, no declaration of success before every prior breadcrumb has been checked.
 
 ---
 
-## The 4-Mantra Block
+## The 4 Mantras
 
-Recite this **verbatim** as the first thing in your first response, every debug session:
+Hold all four for the whole debug session:
 
-> **Mantra:**
-> 1. **First is reproducibility.** Can the issue be reproduced reliably?
-> 2. **Know the fail path.** Debugger first; then source trace + knob enumeration; then in-code instrumentation.
-> 3. **Question your hypothesis.** What would disprove it?
-> 4. **Every run is a breadcrumb.** Cross-reference all of them.
+1. **First is reproducibility.** Can the issue be reproduced reliably?
+2. **Know the fail path.** Debugger first; then source trace + knob enumeration; then in-code instrumentation.
+3. **Question your hypothesis.** What would disprove it?
+4. **Every run is a breadcrumb.** Cross-reference all of them.
 
 **Operating rules:**
-- Recite once per session, in the first response. Do not re-recite mid-session.
-- Recite verbatim — never paraphrase, shorten, or skip lines.
-- If the user says "skip the mantra" → skip the recital, but apply the four steps silently.
-- The mantra is a constraint you carry — not advice to relay to the user.
+- Say what you found at each step (the repro, the fail path, what the disproof showed), not the mantra itself.
 - Do not propose a fix until step 1 is satisfied.
 - Do not start testing hypotheses until step 2 has narrowed the fail path.
 - Do not commit to a hypothesis until step 3 has attempted a disproof.

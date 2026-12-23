@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Edit gate for the dev-workflow plugin.
+#
+# using-kisune says a skill runs before the first edit of any code change.
+# This hook enforces that once per session:
+#   PostToolUse on Skill   records that a skill ran in this session.
+#   PreToolUse on an edit  blocks the first edit to a code file in the project
+#                          when no skill has run, and lets every later one by.
+# Docs, notes, files outside the project and subagent calls are never gated.
+# A Bash command counts as an edit when it names a source file it writes, in one
+# of the common ways (see bash_targets). Others, such as cp, mv or a script that
+# builds the path, go through: a missed reminder costs less than a wrong block.
+# Anything it cannot parse or record lets the edit through. KISUNE_EDIT_GATE=off
+# turns it off (EVAL_KISUNE_EDIT_GATE in an eval case, which can set no other name).
+
+set -uo pipefail
+
+case "${KISUNE_EDIT_GATE:-${EVAL_KISUNE_EDIT_GATE:-}}" in off|0|false|no) exit 0 ;; esac
+
+INPUT=$(cat) || exit 0
+
+# This runs before every Bash call, so leave at once when the command can't write.
+case "$INPUT" in *'"Bash"'*)
+  case "$INPUT" in *'>'*|*'tee '*|*'sed '*|*'perl '*|*write*|*open*|*apply*|*patch*) ;; *) exit 0 ;; esac ;;
+esac
+
+# First string value of a top-level or tool_input key. Quotes inside a JSON
+# string are escaped, so a key named inside file content never matches.
+json_str() {
+  local m
+  m=$(printf '%s' "$INPUT" | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"([^\"\\\\]|\\\\.)*\"" | head -n 1) || true
+  [ -n "$m" ] || return 0
+  m="${m#*:}"
+  m="${m#"${m%%[!$' \t']*}"}"
+  m="${m#\"}"
+  m="${m%\"}"
+  printf '%s' "$m" | sed -e 's/\\\(.\)/\1/g'
+}
+
+# The Bash command as typed: JSON escapes decoded, continued lines joined.
+bash_command() {
+  printf '%s' "$INPUT" | grep -oE '"command"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"' | head -n 1 \
+    | sed -e 's/^"command"[^"]*"//' -e 's/"$//' \
+    | awk '{ gsub(/\\\\/, "\001"); gsub(/\001\\n/, " "); gsub(/\\n/, "\n"); gsub(/\\t/, "\t"); gsub(/\\"/, "\""); gsub(/\001/, "\\"); print }'
+}
+
+# Source files a Bash command writes, one per line.
+bash_targets() {
+  local cmd="$1" q="[\"']" word name names via
+  local ext='(py|pyi|js|jsx|mjs|cjs|ts|tsx|go|rs|rb|java|kt|swift|scala|c|h|cc|cpp|hpp|m|cs|php|sh|bash|zsh|sql|lua|pl|r|ex|exs|dart|vue|svelte|css|scss)'
+  local file="[^][:space:]\"'|&;<>(){}\`]+\\.$ext" end="([^A-Za-z0-9_./-]|\$)"
+  local mode="[[:space:]]*,[[:space:]]*(mode[[:space:]]*=[[:space:]]*)?$q[wax]"
+  word="('[^']*'|\"[^\"]*\"|[^][:space:];|&\"']+)"
+  find_in() { printf '%s\n' "$cmd" | grep -oE "$1"; }
+  only_file() { grep -oE "$file$end" | grep -oE "$file"; }
+  {
+    # cat > file, >> file, tee file
+    find_in "(^|[^0-9&<>=-])>{1,2}[[:space:]]*$q?$file$end" | sed 's/^[^>]*>*//' | only_file
+    find_in "tee([[:space:]]+-a)?[[:space:]]+$q?$file$end" | only_file
+    # sed -i, perl -pi: the last word is the file
+    find_in "(sed|perl)([[:space:]]+$word)*[[:space:]]+(-[A-Za-z0-9]*i(\\.[A-Za-z0-9]+|''|\"\")?|--in-place[^[:space:]]*)([[:space:]]+$word)+" \
+      | sed 's/.*[[:space:]]//' | only_file
+    # git apply or patch with the diff in the command
+    if printf '%s' "$cmd" | grep -qE 'git apply|patch'; then
+      find_in "^\\+\\+\\+ (b/)?$file$end" | sed -E 's,^\+\+\+ (b/)?,,' | only_file
+    fi
+    # Python and Node: open('file', 'w'), Path('file').write_text, writeFileSync('file'
+    find_in "open\\([[:space:]]*$q$file$q$mode" | only_file
+    find_in "Path\\([[:space:]]*$q$file$q[[:space:]]*\\)\\.write_" | only_file
+    find_in "writeFile(Sync)?\\([[:space:]]*$q$file$q" | only_file
+    # The same through a variable: look up what it was set to. A function argument
+    # or a loop variable has no value of its own, so take every file the command quotes.
+    names=$(find_in "open\\([[:space:]]*[A-Za-z_][A-Za-z0-9_]*$mode|[A-Za-z_][A-Za-z0-9_]*\\.write_(text|bytes)\\(|writeFile(Sync)?\\([[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*," \
+      | sed -E -e 's/^(open|writeFile|writeFileSync)\([[:space:]]*//' -e 's/[^A-Za-z0-9_].*//' | sort -u)
+    for name in $names; do
+      # p = Path(f): what matters is f
+      via=$(find_in "(^|[^A-Za-z0-9_.])$name[[:space:]]*=[[:space:]]*(pathlib\\.)?Path\\([[:space:]]*[A-Za-z_][A-Za-z0-9_]*[[:space:]]*\\)" \
+        | head -n 1 | sed -E -e 's/.*\([[:space:]]*//' -e 's/[^A-Za-z0-9_].*//')
+      [ -z "$via" ] || name="$via"
+      if find_in "(^|[^A-Za-z0-9_.])$name[[:space:]]*=[[:space:]]*((pathlib\\.)?Path\\([[:space:]]*)?$q[^\"']*$q" | grep -E "$q" >/dev/null; then
+        find_in "(^|[^A-Za-z0-9_.])$name[[:space:]]*=[[:space:]]*((pathlib\\.)?Path\\([[:space:]]*)?$q$file$q" | only_file
+      elif printf '%s\n' "$cmd" | grep -qE "(def[[:space:]]+[A-Za-z0-9_]+\\([^)]*|for[[:space:]]+)$name([^A-Za-z0-9_]|\$)"; then
+        find_in "$q$file$q" | only_file
+      fi
+    done
+  } 2>/dev/null | sort -u
+}
+
+event=$(json_str hook_event_name)
+session=$(json_str session_id | tr -cd 'A-Za-z0-9_-')
+[ -n "$session" ] || exit 0
+
+state="${CLAUDE_PLUGIN_DATA:-${TMPDIR:-/tmp}/kisune-$(id -u)}/edit-gate"
+mkdir -p "$state" 2>/dev/null || exit 0
+
+if [ "$event" = "PostToolUse" ]; then
+  { : > "$state/$session.skill"; } 2>/dev/null
+  find "$state" -type f -mtime +7 -delete 2>/dev/null
+  exit 0
+fi
+[ "$event" = "PreToolUse" ] || exit 0
+
+# Subagents and teammates run a scoped task their parent already decided on.
+printf '%s' "$INPUT" | grep -qE '"agent_id"[[:space:]]*:' && exit 0
+
+[ -e "$state/$session.skill" ] && exit 0
+[ -e "$state/$session.blocked" ] && exit 0
+
+project="${CLAUDE_PROJECT_DIR:-$(json_str cwd)}"
+[ -n "$project" ] || exit 0
+project="${project//\\//}"  # Windows paths, so one set of patterns fits both
+project="${project%/}"
+
+# Whether a path is a code file in the project.
+is_code() {
+  local path="${1//\\//}" rel ext
+  case "$path" in "$project"/*) rel="${path#"$project"/}" ;; *) return 1 ;; esac
+  case "/$rel" in /docx/*|/docs/*|*/.claude/*) return 1 ;; esac
+  ext=$(printf '%s' "${rel##*.}" | tr 'A-Z' 'a-z')
+  [ "$ext" = "$rel" ] && ext=""
+  case "$ext" in md|mdx|markdown|txt|rst|adoc) return 1 ;; esac
+}
+
+if [ "$(json_str tool_name)" = "Bash" ]; then
+  cmd=$(bash_command)
+  # A relative path starts at the last folder the command enters. Once a command
+  # enters a folder outside the project, there is no telling which one that is.
+  dir=$(json_str cwd)
+  while IFS= read -r into; do
+    case "$into" in
+      '') ;;
+      "$project"|"$project"/*) dir="$into" ;;
+      /*|[A-Za-z]:*|'~'*|*'$'*) dir=""; break ;;
+      *) dir="$dir/$into" ;;
+    esac
+  done <<< "$(printf '%s\n' "$cmd" | grep -oE "(^|[;&|(][[:space:]]*)cd[[:space:]]+(\"[^\"]*\"|'[^']*'|[^[:space:];&|)]+)" | sed -E -e 's/.*cd[[:space:]]+//' -e "s/[\"']//g")"
+  found=""
+  while IFS= read -r path; do
+    case "$path" in
+      '') continue ;;
+      /*|[A-Za-z]:*|'~'*|*'$'*) ;;
+      *) [ -n "$dir" ] || continue; path="$dir/${path#./}" ;;
+    esac
+    if is_code "$path"; then found=1; break; fi
+  done <<< "$(bash_targets "$cmd")"
+  [ -n "$found" ] || exit 0
+else
+  path=$(json_str file_path)
+  [ -n "$path" ] || path=$(json_str notebook_path)
+  is_code "$path" || exit 0
+fi
+
+# The transcript may lag; a Skill call or a typed plugin skill in it counts too.
+# A typed one opens the message; the same tag quoted in a file or a tool result
+# does not count.
+transcript=$(json_str transcript_path)
+if [ -n "$transcript" ] && [ -f "$transcript" ]; then
+  if grep -qE '"name"[[:space:]]*:[[:space:]]*"Skill"' "$transcript" \
+    || grep -qE '"(content|text)"[[:space:]]*:[[:space:]]*"<command-(message|name)>[^"]*[>/][A-Za-z0-9_-]+:[A-Za-z0-9_.-]+</command-name>' "$transcript"; then
+    { : > "$state/$session.skill"; } 2>/dev/null
+    exit 0
+  fi
+fi
+
+# No record means the next edit is blocked too, so without one, don't block.
+{ : > "$state/$session.blocked"; } 2>/dev/null || exit 0
+cat >&2 <<'MSG'
+kisune edit gate: this is the first code edit of the session and no skill has run yet.
+Invoke the skill that fits before editing code:
+  dev-workflow:test-driven-development  new behaviour, or a fix you can pin with a test
+  dev-workflow:systematic-debug         a bug whose cause is not known yet
+  dev-workflow:brainstorming            the approach is still open
+If none applies (the user opted out, or this is not a code change), say so in one line and try again.
+The gate blocks once per session; KISUNE_EDIT_GATE=off turns it off.
+MSG
+exit 2

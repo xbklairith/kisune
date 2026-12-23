@@ -118,7 +118,7 @@ Run same scenarios WITH skill present (`claude plugin eval` runs the with/withou
 
 For each new violation: identify rationalization → add explicit counter → re-test until bulletproof.
 
-**For discipline-enforcing skills:** Build rationalization table, create "Red Flags" list, add "No exceptions" counters, address "spirit vs letter" arguments.
+**For discipline-enforcing skills:** Build a rationalization table and "Red Flags" list from the violations you saw, and address "spirit vs letter" arguments. State each rule once, at normal volume, with its reason: current Claude models follow plain instructions closely, so capitals, "MANDATORY" and repeated copies make a rule fire where it doesn't fit. Keep capitals for the one rule the skill exists to enforce, as the Iron Law above does.
 
 ---
 
@@ -247,7 +247,7 @@ Track EACH item with the session's task-list tool (TaskCreate or TodoWrite), or 
 
 **REFACTOR Phase:**
 - [ ] Add counters for new rationalizations
-- [ ] Build rationalization table and red flags list
+- [ ] Discipline skills: rationalization table and red flags cover the violations you saw, nothing hypothetical
 - [ ] Re-test until bulletproof
 
 **Quality Checks:**

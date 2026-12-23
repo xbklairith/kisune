@@ -139,7 +139,7 @@ If concerns: STOP. Surface them to the user BEFORE writing tasks or code. Don't 
 
 ### Phase 4: Task Breakdown (TDD Focus)
 
-Skip if `tasks.md` already has tasks. Otherwise break the design into tasks of 30-60 minutes, each independently testable, shaped like:
+Skip if `tasks.md` already has tasks. Otherwise break the design into tasks that each deliver one behaviour you can test on its own, shaped like:
 
 ```
 [ ] Task N: [Description]

@@ -1,0 +1,1 @@
+We fixed the slugify bug yesterday: digits were dropped because the regex only kept letters, so "Room 101" became "room". The fix is merged and the tests pass. Write it up so the next person knows what happened and how it slipped through.

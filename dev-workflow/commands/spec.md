@@ -81,4 +81,4 @@ Invoke the skill in the table below with the Skill tool.
 - **Full mode** writes three files: `requirements.md` + `design.md` + `tasks.md`. EARS + RGR enforced.
 - Implementation auto-detects from which file is present. No flag needed at execute time.
 
-See `dev-workflow:spec-driven-planning` for the mode-selection signals (effort, stakeholders, compliance, ambiguity).
+See `dev-workflow:spec-driven-planning` for the mode-selection signals (task count, stakeholders, compliance, ambiguity).

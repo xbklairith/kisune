@@ -1,5 +1,5 @@
 schema_version: "1.1"
-name: plain question, skill-fire indicator (unscored)
+name: a one-sentence question does not become a page
 tags: [routing]
 context:
   scaffold_script: scaffold.sh

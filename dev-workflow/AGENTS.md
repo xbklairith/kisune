@@ -2,7 +2,7 @@
 
 ## Core Principles
 
-1. **Agent-First** — Delegate to specialized agents for quality
+1. **Delegate when it pays** — Use an agent when work splits off cleanly or needs a fresh read; do small or tightly coupled work directly
 2. **Test-Driven** — every new behavior has a test through the public interface, and coverage never drops
 3. **Plan Before Execute** — Use spec-driven planning for features
 
@@ -31,7 +31,7 @@
 
 ## Proactive Activation
 
-Agents marked "PROACTIVELY" should activate automatically without user request:
+When the work is big enough to hand off (principle 1), use the agents marked "PROACTIVELY" without waiting to be asked. For a small change, follow the matching skill in the main session instead:
 
 - **code-reviewer**: After non-trivial code changes, before commits
 - **security-reviewer**: When code touches auth, payments, user input, APIs
