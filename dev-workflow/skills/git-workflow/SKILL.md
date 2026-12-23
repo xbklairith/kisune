@@ -57,7 +57,7 @@ refactor: Extract strategy validation into separate function
 
 **Avoid:** Vague messages ("updated files"), past tense ("Added new stuff"), or non-descriptive ("WIP", "asdfgh").
 
-4. **Show and Confirm** — Present proposed message, list of files, and ask for approval
+4. **Confirm when it isn't settled** — If the user asked for this commit, make it and report the message and files. Ask first when files outside the request would go in, a safety check below fires, or the branch is main/master
 5. **Execute and Verify** — Stage files, commit, verify with `git log -1 --oneline`
 
 ### 2. Branch Management
