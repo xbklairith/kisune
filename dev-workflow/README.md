@@ -89,7 +89,7 @@ The plugin includes 28 integrated skills organized into planning, implementation
 **Purpose:** Refine rough ideas into clear requirements or designs through collaborative questioning
 
 **Key Features:**
-- One question at a time (no overwhelming)
+- Asks everything it can ask now in one message, each question with a recommended answer
 - Explores 2-3 alternatives before recommending
 - Presents the design in short sections
 - Validates each section before proceeding
@@ -116,7 +116,7 @@ The plugin includes 28 integrated skills organized into planning, implementation
 5. **Execution**
    - Activates `test-driven-development` skill for TDD enforcement
    - Follows strict RED-GREEN-REFACTOR cycle
-   - Auto-triggers code quality reviews before commits
+   - Runs a code review before each task's last commit
    - Uses smart git commits
    - Status checkpoint when a meaningful unit of work lands
 
@@ -227,7 +227,8 @@ WHERE premium subscription is active the system SHALL enable advanced analytics
 - Format: `[type]: [description]`
 - Types: feat, fix, refactor, test, docs, chore, style, perf
 - Present tense, imperative mood
-- Shows preview before committing
+- Commits when you ask for it, then reports the message and files
+- Asks first when unrelated files would go in, a safety check fires, or the branch is main/master
 
 **Branch Management:**
 - Naming conventions: `feature/`, `fix/`, `refactor/`, `experiment/`, `hotfix/`
@@ -786,7 +787,18 @@ MIT License
 
 ## Version History
 
-**v2.5.0 (Current)**
+**v2.5.1 (Current)**
+
+**Changed**
+- `brainstorming` asks every question it can ask now in one message, each with a recommended answer, and holds back only those that depend on another's answer. It used to ask one per message, which made you answer in several turns what one could settle.
+- `git-workflow` commits when you ask for a commit instead of asking you to approve it again. It still asks first when unrelated files would go in, a safety check fires, or the branch is main/master. Sonnet 5.6 already committed without the second prompt in the one run with the old text.
+- `spec-driven-implementation`, Quick mode: when a step's output doesn't match the plan, it finds the cause and fixes it if the fix stays inside the task. It still stops and asks when the plan is wrong or the fix reaches further.
+- `spec-driven-implementation`, Full mode: one review before a task's last commit, on the whole task, instead of one before each of its two or three commits.
+
+**Added**
+- `commit-request` eval case, the first for `git-workflow`. The `plan-feature` grader now accepts several questions when each has a recommended answer or choices.
+
+**v2.5.0**
 
 **Added**
 - `edit-gate` hook: when a session's first code edit comes before any skill has run, the edit is blocked once with the skills that fit. It covers the edit tools and the common ways of writing a source file from `Bash`. See [Hooks](#hooks) for what it skips and how to turn it off. `tools/test_hooks.py` covers it, and the `edit-gate` eval checks it in a real session.

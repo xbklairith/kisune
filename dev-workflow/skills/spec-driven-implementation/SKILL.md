@@ -72,7 +72,7 @@ For each task in the plan:
 2. **For each step in the task** (steps are themselves checkboxes `- [ ]` in the template):
    - Execute the action (write code from the plan, run the command, etc.)
    - Run the verification command shown in the plan
-   - Compare actual output to "Expected:" — if mismatch, **stop and ask**, don't guess
+   - Compare actual output to "Expected:" — if mismatch, find the cause. Fix it when the fix stays inside this task; **stop and ask** when the plan itself is wrong or the fix reaches beyond it
    - **Edit `plan.md`** to flip the step's `- [ ]` → `- [x]` immediately after completing it
 3. **Commit** using the message from the plan (the commit step itself is one of the checkboxed steps)
 4. **Mark task complete** — Edit the Progress section: `- [→] Task N` → `- [x] Task N`
@@ -84,7 +84,7 @@ For each task in the plan:
 - **Opting into TDD per-task is allowed.** If a specific task warrants a test, the plan author adds an explicit test step (e.g., "1. Write failing test in `tests/foo.test.ts` ... 2. Verify: `npm test foo` → expect FAIL"). Execute it as ordinary verification. No test step in the plan = no test required.
 - **Don't expand scope.** The plan is the contract. New ideas → tell the user, don't silently add tasks.
 - **Use Edit on `plan.md`**, don't just announce progress. Mark step-level checkboxes (`- [ ]` → `- [x]`) as you complete each numbered step within a task — this preserves resumability if interrupted mid-task. A task's boxes are all ticked before the next task starts; "I'll update the checkboxes at the end" is the failure this rule exists to stop.
-- **Stop when blocked.** Failing verification, missing file, ambiguous step → ask.
+- **Stop when blocked.** A wrong plan, a missing file nobody can recreate, or a step with two readings that lead to different results → ask.
 - **No quality gate between tasks** beyond what the plan specifies. (Optionally invoke `dev-workflow:review` before commits if the user requested it.)
 
 ### Quick mode completion
@@ -176,7 +176,7 @@ Invoke `dev-workflow:test-driven-development` and follow it for every task. Set 
 
 Post a checkpoint when a meaningful unit of work lands: tests passing, type check, lint, tasks done, next task.
 
-Before each commit, invoke `dev-workflow:review` and fix critical findings. When all tasks are `[x]`, set `Status:` to `Complete`, confirm tests, lint and type check pass (`dev-workflow:completion-validation`), and report tasks, tests added, commits and files changed.
+Before a task's last commit, invoke `dev-workflow:review` on the task's diff and fix critical findings. When all tasks are `[x]`, set `Status:` to `Complete`, confirm tests, lint and type check pass (`dev-workflow:completion-validation`), and report tasks, tests added, commits and files changed.
 
 ---
 
